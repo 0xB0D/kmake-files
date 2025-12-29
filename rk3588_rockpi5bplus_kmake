@@ -1,0 +1,38 @@
+LINUX		:= $(PWD)
+ARCH		:= arm64
+J		:= 32
+#CC		:= clang
+CROSS_COMPILE	:= /opt/arm/arm-gnu-toolchain-13.2.Rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-
+#LLVM		:= 1
+NOTIFY_CMD	:= echo
+ALL_TARGETS	:= mkimage
+
+BUILD_SHARED	:= /work/deckard/ceragon/builds
+BUILD		:= $(BUILD_SHARED)/rk3588_rockpi5bplus
+ROOT		:= "/dev/ram0"
+KARGS		:= "root=$(ROOT) rw earlycon console=ttyMSM0,115200n8 qcom_scm.download_mode=full kernel.hung_task_panic=1 earlycon nokaslr no_console_suspend=1 fw_devlink=off printk.devkmsg=on loglevel=8 pd_ignore_unused clk_ignore_unused clk_ignore_unused pd_ignore_unused efi=runtime rootwait ignore_loglevel"
+IMAGE		:= arch/arm64/boot/Image
+DTB		:= arch/arm64/boot/dts/rockchip/rk3588-rock-5b-plus.dtb
+INITRD		:= rootfs-modified.cpio.gz
+DEFCONFIG	:= rk3588_rockpi5bplus_defconfig
+
+modules_cpio_gz: dir-pkg
+	@echo Building $(BUILD_SHARED)/$(INITRD)
+	@fakeroot rm -rf $(BUILD_SHARED)/rootfs-mount/lib/modules/*
+	@make modules_install ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) O=$(BUILD) INSTALL_MOD_PATH=$(BUILD_SHARED)/rootfs-mount
+	#@fakeroot $(BUILD_SHARED)/package-rootfs-relative.sh $(BUILD_SHARED)
+	@cd -
+
+uImage:
+	@echo make uImage
+
+ramdisk: modules_cpio_gz
+	@echo Making initramfs
+
+mkimage: ramdisk
+	@echo "Building $(BUILD)/boot.img"
+	@echo "	DTB	: $(BUILD)/$(DTB)"
+	@echo "	Image	: $(BUILD)/$(IMAGE)"
+	@echo "	commit  : "`git describe`
+
+	@mkimage -C none -A arm -T script -d boot.cmd $(BUILD)/boot-bod.scr
